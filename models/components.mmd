@@ -1,0 +1,22 @@
+flowchart TB
+  %% One box per component: input / output / information held / failure mode /
+  %% may it cause a simulated money change? Names match every other model.
+  O["<b>Orchestrator</b> - workflow.py<br/>in: raw proposal, now, approval_id<br/>out: state string<br/>holds: request state RECEIVED..SUCCEEDED<br/>fails: crash leaves EXECUTING, read as UNKNOWN<br/>money change: NO"]
+  P["<b>Mock AI</b> - domain.mock_propose<br/>in: request_id, customer_id, order_id, amount<br/>out: proposal dict<br/>holds: nothing<br/>fails: wrong or malformed proposal<br/>money change: NO"]
+  V["<b>Validator</b> - domain.validate<br/>in: proposal dict<br/>out: frozen Request or ValueError<br/>holds: interface contract<br/>fails: rejects valid input / passes wrong amount; amount is checked later by Policy<br/>money change: NO"]
+  D["<b>Policy</b> - policy.decide<br/>in: Request<br/>out: ALLOW / APPROVAL_REQUIRED / DENY<br/>holds: LIMIT, MAX_AGE_DAYS rules<br/>fails: catalog unavailable means no decision, so no refund<br/>money change: NO"]
+  A["<b>Approval Service</b> - policy.grant, approval_valid<br/>in: Request, approver_id, now<br/>out: approval record, bool<br/>holds: approvals, APPROVERS, TTL<br/>fails: untrusted approver or expired approval is refused<br/>money change: NO"]
+  G["<b>Gateway</b> - gateway.execute<br/>in: Request, approval_id, now<br/>out: receipt_id or Denied / UnknownOutcome<br/>holds: refunds, refund_committed<br/>fails: rollback, nothing half-written<br/>money change: YES, the only one"]
+  S[("<b>SQLite Store</b> - store.py<br/>in: SQL from owners<br/>out: rows<br/>holds: requests, approvals, refunds, events<br/>fails: outage, no new execution permission<br/>money change: NO by itself")]
+  K[("<b>Order Catalog</b> - domain.ORDERS, outside<br/>read-only, authoritative for eligibility")]
+
+  P --> V --> O
+  O --> D
+  O --> G
+  A --> D
+  G --> D
+  G -->|approval_valid| A
+  G --> S
+  A --> S
+  O --> S
+  D --> K

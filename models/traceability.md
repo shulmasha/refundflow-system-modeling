@@ -1,0 +1,14 @@
+# Traceability: requirement → model → code → test → metric
+
+| Req | Requirement (short) | Models | Code (enforcement point) | Tests | Metric / evidence | Response |
+|---|---|---|---|---|---|---|
+| R1 | Full refund, ILS, agorot, original amount, matching customer | `contract.json`, `components.mmd` (Validator, Policy) | `domain.validate`; `policy.decide` (customer, amount) | `test_invalid`, `test_missing_field_and_empty_strings`, `test_policy`, `test_ai_recommendation_does_not_override_policy` | ValueError before registration; `rejected` events | fix the proposal; never execute |
+| R2 | Delivered within 30 days; ≤ 500 ILS automatic, above needs a manager | `system-definition.json`, `states.mmd` (AWAITING_APPROVAL) | `policy.decide` (`MAX_AGE_DAYS`, `LIMIT`) | `test_policy`, `test_day_30_boundary`, `test_limit_boundary_500_vs_500_01` | `awaiting_approval` events | wait for approval |
+| R3 | Approval valid 180 s, bound to the exact request | `information.mmd` (APPROVAL), `sequences.mmd` (scenario 2), `responsibility.json` | `policy.approval_valid`, `policy.grant`, called inside `gateway.execute` | `test_high_expiry_and_binding`, `test_approval_wrong_hash_expired_future_and_ttl`, `test_approval_from_untrusted_row_is_rejected`, `test_traps_in_starter_are_closed` | M1: boundary-time and wrong-approval tests | rejection and documentation |
+| R4 | One refund per order; idempotent by request_id; changed content rejected | `information.mmd` (UNIQUE keys), `states.mmd` | `refunds` PK / UNIQUE; `store.lookup`; `gateway.execute` receipt check | `test_low_duplicate`, `test_refund_and_audit_are_atomic`, `test_state_survives_closing_and_reopening_the_database` | M2: refunds per `order_id` | investigation if more than one |
+| R5 | Only the Gateway writes refunds; audit in the same transaction | `context.mmd`, `components.mmd`, `events.json` (`refund_committed`) | `gateway.execute` (`BEGIN IMMEDIATE`, one commit) | `test_refund_and_audit_are_atomic`, `test_store_failure_during_execution_leaves_no_partial_refund`, `test_unknown` | M3: refunds without `refund_committed`; M4 event counts | stop execution if the local transaction failed |
+| R6 | P95 ≤ 10 s, no bypass of approval | `system-definition.json`, ADR-001 | `simulate.py` | `test_simulation`, `test_two_approvers_still_cannot_absorb_the_spike` | M5: P95 and violations | capacity check |
+| R7 | Unknown outcome is clarified against the ledger, no blind retry | `states.mmd` (UNKNOWN, EXECUTING), `sequences.mmd` (scenario 3), `failure-matrix.md` rows 8, 9, 12 | `workflow.run` (IN_DOUBT), `workflow.reconcile` | `test_unknown`, `test_unknown_without_receipt_is_never_executed_again`, `test_policy_outage_fails_closed` | M6: requests in doubt; `unknown` events | manual clarification if there is no evidence |
+
+Change impact of a TTL change (180 → 60 s) is analysed in
+`reports/monitoring-and-change-impact.md`.

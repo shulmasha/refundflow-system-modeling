@@ -1,0 +1,74 @@
+sequenceDiagram
+  %% Three scenarios in one diagram. Evidence created is listed in each note.
+  participant C as Customer
+  participant M as Manager
+  participant O as Orchestrator
+  participant P as Policy
+  participant A as Approval Service
+  participant G as Gateway
+  participant S as SQLite Store
+
+  rect rgba(46, 139, 87, 0.12)
+    Note over C,S: Scenario 1 - valid low refund (R1 at 120 ILS)
+    C->>O: validated refund request
+    O->>S: register RECEIVED
+    O->>P: decide(request)
+    P-->>O: ALLOW
+    O->>S: set_state EXECUTING
+    O->>G: execute(request)
+    G->>P: recheck policy
+    G->>S: atomic refund + audit
+    S-->>G: commit
+    G-->>O: receipt_id
+    O->>S: set_state SUCCEEDED
+    O-->>C: SUCCEEDED
+    Note over S: Evidence: requests row, refunds row with receipt_id, events received, executing, refund_committed, succeeded
+  end
+
+  rect rgba(70, 110, 200, 0.12)
+    Note over C,S: Scenario 2 - manager approval path (R2 at 850 ILS)
+    C->>O: validated refund request
+    O->>S: register RECEIVED
+    O->>P: decide(request)
+    P-->>O: APPROVAL_REQUIRED
+    O->>S: set_state AWAITING_APPROVAL
+    O-->>C: AWAITING_APPROVAL
+    M->>A: grant(request, approver_id)
+    A->>P: decide(request) is APPROVAL_REQUIRED
+    A->>S: approval row (action_hash, issued_at, expires_at = issued_at + 180) + approval_granted
+    A-->>M: approval_id
+    C->>O: same request + approval_id
+    O->>S: set_state EXECUTING
+    O->>G: execute(request, approval_id)
+    G->>P: recheck policy
+    G->>S: read approval by approval_id
+    G->>A: approval_valid(request, approval, now)
+    A-->>G: true only if trusted, same hash, issued_at <= now < expires_at
+    G->>S: atomic refund + audit
+    S-->>G: commit
+    G-->>O: receipt_id
+    O->>S: set_state SUCCEEDED
+    Note over S: Evidence: approvals row, approval_granted, refunds row, refund_committed, awaiting_approval, succeeded
+  end
+
+  rect rgba(200, 120, 40, 0.14)
+    Note over C,S: Scenario 3 - reply lost after commit (R7)
+    C->>O: validated refund request
+    O->>S: register RECEIVED
+    O->>P: decide(request)
+    P-->>O: ALLOW
+    O->>S: set_state EXECUTING
+    O->>G: execute(request)
+    G->>P: recheck policy
+    G->>S: atomic refund + audit
+    S-->>G: commit
+    G--xO: reply lost (UnknownOutcome)
+    O->>S: set_state UNKNOWN
+    O-->>C: UNKNOWN
+    C->>O: same request again
+    O-->>C: UNKNOWN (no second dispatch)
+    O->>S: reconcile: read refund ledger
+    S-->>O: receipt found
+    O->>S: set_state SUCCEEDED
+    Note over S: Evidence: refunds row and refund_committed exist before the reply is lost, then unknown and succeeded events show the clarification
+  end

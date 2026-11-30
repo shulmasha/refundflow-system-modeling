@@ -1,0 +1,62 @@
+{
+  "validate_request_structure": {
+    "requirement": "R1",
+    "decision_owner": "Validator",
+    "state_owner": "none (rejected input is never registered)",
+    "enforcement_point": "domain.validate, before store.register"
+  },
+  "decide_eligibility": {
+    "requirement": "R1, R2",
+    "decision_owner": "Policy",
+    "state_owner": "Orchestrator (REJECTED / AWAITING_APPROVAL / EXECUTING)",
+    "enforcement_point": "policy.decide, called again inside gateway.execute"
+  },
+  "issue_approval": {
+    "requirement": "R2, R3",
+    "decision_owner": "Manager through Approval Service",
+    "state_owner": "Approval Service (approvals table)",
+    "enforcement_point": "policy.grant checks APPROVERS and APPROVAL_REQUIRED"
+  },
+  "accept_approval_for_execution": {
+    "requirement": "R3",
+    "decision_owner": "Approval Service rules",
+    "state_owner": "Approval Service (approvals table)",
+    "enforcement_point": "policy.approval_valid, called by gateway.execute with the row read from the store"
+  },
+  "execute_refund": {
+    "requirement": "R4, R5",
+    "decision_owner": "Gateway",
+    "state_owner": "Gateway (refunds table)",
+    "enforcement_point": "gateway.execute, BEGIN IMMEDIATE transaction"
+  },
+  "prevent_double_refund": {
+    "requirement": "R4",
+    "decision_owner": "Gateway",
+    "state_owner": "Gateway (refunds table)",
+    "enforcement_point": "refunds.request_id PRIMARY KEY, refunds.order_id UNIQUE, store.lookup action_hash check"
+  },
+  "write_audit_event": {
+    "requirement": "R5",
+    "decision_owner": "Gateway",
+    "state_owner": "Gateway (events: refund_committed)",
+    "enforcement_point": "same transaction as the refund insert in gateway.execute"
+  },
+  "track_process_state": {
+    "requirement": "R4, R7",
+    "decision_owner": "Orchestrator",
+    "state_owner": "Orchestrator (requests table)",
+    "enforcement_point": "store.register / store.set_state, workflow.run never dispatches UNKNOWN or EXECUTING"
+  },
+  "clarify_unknown_outcome": {
+    "requirement": "R7",
+    "decision_owner": "Orchestrator, then Operations clarifier",
+    "state_owner": "Orchestrator (requests table); evidence in Gateway refunds",
+    "enforcement_point": "workflow.reconcile reads the refund ledger; no receipt means UNKNOWN stays, manual path"
+  },
+  "meet_latency_target": {
+    "requirement": "R6",
+    "decision_owner": "Architecture (capacity planning)",
+    "state_owner": "none (simulation only)",
+    "enforcement_point": "simulate.py and ADR-001; never by bypassing approval"
+  }
+}

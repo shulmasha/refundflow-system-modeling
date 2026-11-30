@@ -1,0 +1,83 @@
+{
+  "implemented_fields": ["request_id", "event_type", "event_time"],
+  "extension_fields_not_implemented": {
+    "event_id": "unique id of the event, for deduplication downstream",
+    "producer": "component that emitted the event",
+    "correlation_id": "id that links all events of one business case across systems",
+    "schema_version": "version of the event schema, for safe evolution"
+  },
+  "events": {
+    "received": {
+      "producer": "Orchestrator",
+      "meaning": "validated request registered for the first time",
+      "kind": "process_state",
+      "proves_money_commitment": false,
+      "correlation_field": "request_id",
+      "time_field": "event_time",
+      "written_by": "store.register"
+    },
+    "awaiting_approval": {
+      "producer": "Orchestrator",
+      "meaning": "policy requires a manager approval and none was supplied",
+      "kind": "process_state",
+      "proves_money_commitment": false,
+      "correlation_field": "request_id",
+      "time_field": "event_time",
+      "written_by": "store.set_state"
+    },
+    "approval_granted": {
+      "producer": "Approval Service",
+      "meaning": "a trusted manager approved this exact action_hash for TTL seconds",
+      "kind": "authorization_evidence",
+      "proves_money_commitment": false,
+      "correlation_field": "request_id",
+      "time_field": "event_time",
+      "written_by": "policy.grant"
+    },
+    "executing": {
+      "producer": "Orchestrator",
+      "meaning": "an execution attempt is starting; not a permission and not a refund",
+      "kind": "process_state",
+      "proves_money_commitment": false,
+      "correlation_field": "request_id",
+      "time_field": "event_time",
+      "written_by": "store.set_state"
+    },
+    "refund_committed": {
+      "producer": "Gateway",
+      "meaning": "simulated refund durably recorded",
+      "kind": "money_commitment",
+      "proves_money_commitment": true,
+      "correlation_field": "request_id",
+      "time_field": "event_time",
+      "written_by": "gateway.execute, same transaction as the refunds row"
+    },
+    "succeeded": {
+      "producer": "Orchestrator",
+      "meaning": "the Orchestrator learned that the refund exists (receipt or ledger)",
+      "kind": "process_state",
+      "proves_money_commitment": false,
+      "correlation_field": "request_id",
+      "time_field": "event_time",
+      "written_by": "store.set_state"
+    },
+    "rejected": {
+      "producer": "Orchestrator",
+      "meaning": "policy denied, or the Gateway refused (approval invalid, duplicate order)",
+      "kind": "process_state",
+      "proves_money_commitment": false,
+      "correlation_field": "request_id",
+      "time_field": "event_time",
+      "written_by": "store.set_state"
+    },
+    "unknown": {
+      "producer": "Orchestrator",
+      "meaning": "the outcome of an execution attempt is not known; clarify against the ledger",
+      "kind": "process_state",
+      "proves_money_commitment": false,
+      "correlation_field": "request_id",
+      "time_field": "event_time",
+      "written_by": "store.set_state"
+    }
+  }
+}

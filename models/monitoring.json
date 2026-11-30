@@ -1,0 +1,53 @@
+{
+  "note": "No real monitoring stack. Metrics are produced locally by report.py from the SQLite store and by simulate.py. A zero is evidence only for the scenarios that were run, not a proof of safety.",
+  "metrics": [
+    {
+      "id": "M1_invalid_approval_accepted",
+      "requirement": "R3",
+      "evidence": "boundary-time tests and wrong-approval tests",
+      "source": "tests (test_high_expiry_and_binding, test_approval_wrong_hash_expired_future_and_ttl, test_approval_from_untrusted_row_is_rejected)",
+      "target": 0,
+      "response": "rejection and documentation; investigate the approval record"
+    },
+    {
+      "id": "M2_orders_with_multiple_refunds",
+      "requirement": "R4",
+      "evidence": "number of refunds per order_id",
+      "source": "report.py: orders_with_multiple_refunds()",
+      "target": 0,
+      "response": "investigation if any order has more than one refund"
+    },
+    {
+      "id": "M3_refunds_without_audit",
+      "requirement": "R5",
+      "evidence": "refund_committed record for every refund",
+      "source": "report.py: refunds_without_audit()",
+      "target": 0,
+      "response": "stop execution if the local transaction failed or a refund was written outside the Gateway"
+    },
+    {
+      "id": "M4_event_counts",
+      "requirement": "R5, R7",
+      "evidence": "events grouped by event_type",
+      "source": "report.py: event_counts()",
+      "target": "refund_committed equals number of refunds",
+      "response": "compare with refunds count"
+    },
+    {
+      "id": "M5_p95_latency_seconds",
+      "requirement": "R6",
+      "evidence": "P95 and number of violations in the simulation",
+      "source": "simulate.py; reports/simulation-results.md",
+      "target": "p95 <= 10, violations = 0",
+      "response": "capacity check (approvers), never bypass approval"
+    },
+    {
+      "id": "M6_requests_in_doubt",
+      "requirement": "R7",
+      "evidence": "unknown events and state after reconcile",
+      "source": "report.py: requests_in_doubt()",
+      "target": "every item handed to manual clarification",
+      "response": "manual clarification if there is no evidence in the refund ledger"
+    }
+  ]
+}

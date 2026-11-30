@@ -1,0 +1,44 @@
+erDiagram
+  %% Logical owners (the store is shared storage, not an owner):
+  %%   ORDER     -> Order Catalog (outside, read-only)    key: order_id
+  %%   REQUEST   -> Orchestrator      table requests      key: request_id + action_hash
+  %%   APPROVAL  -> Approval Service  table approvals     key: approval_id + action_hash
+  %%   REFUND    -> Gateway           table refunds       keys: request_id, order_id, receipt_id
+  %%   EVENT     -> producing component  table events     key: request_id + event_type + event_time
+  ORDER ||--o{ REQUEST : "may receive many"
+  ORDER ||--o| REFUND : "at most one (order_id UNIQUE)"
+  REQUEST ||--o{ APPROVAL : "may get many over time (bound by action_hash)"
+  REQUEST ||--o| REFUND : "at most one (request_id PRIMARY KEY)"
+  REQUEST ||--o{ EVENT : "audit trail"
+  APPROVAL }o--o| REFUND : "authorizes when valid at execution time"
+
+  ORDER {
+    string order_id PK
+    string customer_id
+    int amount_agorot
+    int delivered_days_ago
+    bool delivered
+  }
+  REQUEST {
+    string request_id PK
+    string action_hash
+    string state
+  }
+  APPROVAL {
+    string approval_id PK
+    string action_hash
+    string approver_id
+    int issued_at
+    int expires_at
+  }
+  REFUND {
+    string request_id PK
+    string order_id UK
+    string action_hash
+    string receipt_id UK
+  }
+  EVENT {
+    string request_id
+    string event_type
+    int event_time
+  }

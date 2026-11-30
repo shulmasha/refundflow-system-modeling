@@ -1,0 +1,33 @@
+stateDiagram-v2
+  %% Owner of every state: Orchestrator (requests table).
+  %% Entry / exit conditions per state: models/README.md, section "States".
+  %% Invalid input never enters: validate() raises before register().
+  [*] --> RECEIVED: validated_and_registered
+  RECEIVED --> REJECTED: policy_denied
+  RECEIVED --> AWAITING_APPROVAL: approval_required
+  RECEIVED --> EXECUTING: policy_allow
+  RECEIVED --> EXECUTING: approval_required_and_approval_id_supplied
+  AWAITING_APPROVAL --> AWAITING_APPROVAL: repeat_without_approval
+  AWAITING_APPROVAL --> EXECUTING: approval_supplied
+  AWAITING_APPROVAL --> REJECTED: policy_denied_on_recheck
+  EXECUTING --> SUCCEEDED: receipt_received
+  EXECUTING --> REJECTED: gateway_denied
+  EXECUTING --> UNKNOWN: reply_lost
+  EXECUTING --> SUCCEEDED: crash_then_ledger_confirms
+  EXECUTING --> UNKNOWN: crash_then_no_receipt
+  UNKNOWN --> SUCCEEDED: ledger_confirms
+  UNKNOWN --> UNKNOWN: inconclusive
+  UNKNOWN --> [*]: handed_to_manual_clarification_outside_boundary
+  SUCCEEDED --> [*]
+  REJECTED --> [*]
+
+  note right of EXECUTING
+    An attempt to execute, not a permission.
+    The Gateway rechecks policy and approval.
+  end note
+  note right of UNKNOWN
+    Never dispatched again automatically.
+    Only reconcile() reads the refund ledger.
+    Manual hand-off is outside the system:
+    the row simply stays UNKNOWN.
+  end note

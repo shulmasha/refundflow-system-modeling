@@ -1,0 +1,27 @@
+flowchart LR
+  %% Arrows are messages or requests, not automatic authority.
+  %% Mock AI only proposes; there is no path from Mock AI to Gateway.
+  C[Customer] -->|refund request| O[Orchestrator]
+  O -.->|state: SUCCEEDED / REJECTED / AWAITING_APPROVAL / UNKNOWN| C
+  M[Manager] -->|approval| A[Approval Service]
+  A -.->|approval_id or not authorized| M
+  subgraph System[RefundFlow]
+    O -->|context| P[Mock AI]
+    P -->|proposal| V[Validator]
+    V -->|validated request| O
+    V -.->|ValueError: rejected before registration| O
+    O -->|decision request| D[Policy]
+    D -.->|ALLOW / APPROVAL_REQUIRED / DENY| O
+    A -->|eligibility check| D
+    O -->|state and events| S[(SQLite Store)]
+    O -->|action request + approval_id| G[Gateway]
+    G -->|recheck policy| D
+    G -->|read approval by approval_id| S
+    G -->|approval_valid| A
+    G -->|atomic refund and audit| S
+    G -.->|receipt_id / Denied / UnknownOutcome| O
+    A -->|approval record| S
+    O -->|reconcile: read refund ledger| S
+  end
+  O -.->|order lookup, only via Policy.decide| K[Order Catalog]
+  D -->|order lookup| K

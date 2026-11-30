@@ -1,0 +1,35 @@
+{
+  "name": "RefundRequest",
+  "version": "1.0",
+  "producer": "Mock AI (domain.mock_propose)",
+  "consumer": "Orchestrator",
+  "enforced_by": "Validator (domain.validate)",
+  "on_violation": "ValueError before registration; no state, no event, no refund",
+  "additional_fields_allowed": false,
+  "required_fields": [
+    "request_id",
+    "customer_id",
+    "order_id",
+    "amount_agorot",
+    "currency",
+    "action"
+  ],
+  "fields": {
+    "request_id": {"type": "string", "rule": "non-empty after strip", "meaning": "idempotency key of the request"},
+    "customer_id": {"type": "string", "rule": "non-empty after strip", "meaning": "must match the order owner (checked by Policy, not here)"},
+    "order_id": {"type": "string", "rule": "non-empty after strip", "meaning": "key in the order catalog"},
+    "amount_agorot": {"type": "integer", "rule": "positive integer; bool and float are rejected", "meaning": "full order amount in agorot (equality checked by Policy, not here)"},
+    "currency": {"type": "string", "rule": "exactly \"ILS\"", "meaning": "R1"},
+    "action": {"type": "string", "rule": "exactly \"refund\"", "meaning": "full refund only, R1"}
+  },
+  "derived": {
+    "action_hash": "SHA-256 of the canonical JSON of all six fields (sorted keys, no spaces); binds approvals and receipts to the exact content"
+  },
+  "not_guaranteed_by_this_contract": [
+    "that the order exists",
+    "that the customer owns the order",
+    "that the amount equals the order amount",
+    "that the order is delivered and within 30 days",
+    "that the refund is permitted"
+  ]
+}
