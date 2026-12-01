@@ -68,16 +68,27 @@
     "A single SQLite file gives atomic local transactions; there is no external payment provider to reconcile with.",
     "Service times in the simulation (2 s processing, 6 s approval, 1 s execution) are learning assumptions, not measurements."
   ],
-  "failure_scenarios": [
-    "invalid or malformed AI proposal",
-    "request for an order of another customer, an old or undelivered order, or a wrong amount",
-    "duplicate request, or a new request_id for an already refunded order",
-    "missing, foreign, untrusted, future-dated or expired approval",
-    "reply lost after the refund was committed",
-    "crash while the request is EXECUTING",
-    "Policy (order catalog) unavailable",
-    "Store unavailable or failing inside the transaction",
-    "approver overload during a spike of high-value requests"
+  "constraints": [
+    "Full refunds only, in ILS, amounts as integer agorot equal to the original order amount (R1).",
+    "Only orders delivered within the last 30 days are eligible; above 500.00 ILS a trusted manager approval is mandatory (R2).",
+    "An approval is valid for 180 s, bound to one action_hash, and never used at now >= expires_at (R3).",
+    "At most one refund per order; the same request_id with changed content is rejected (R4).",
+    "Only the Gateway writes refunds, and every refund is committed together with its audit event in one transaction (R5).",
+    "The time target may not be met by bypassing approval (R6).",
+    "An unknown outcome is never retried blindly; it is clarified against the refund ledger (R7).",
+    "The Mock AI only proposes; it has no authority to decide or execute.",
+    "Python standard library only: no LLM, no external API, no real payment."
+  ],
+  "fallback_scenarios": [
+    {"scenario": "invalid or malformed AI proposal", "fallback": "ValueError before registration; nothing is stored"},
+    {"scenario": "request for an order of another customer, an old or undelivered order, or a wrong amount", "fallback": "Policy DENY, request REJECTED, no refund"},
+    {"scenario": "duplicate request, or a new request_id for an already refunded order", "fallback": "return the stored result; a second refund for the order is rolled back and REJECTED"},
+    {"scenario": "missing, foreign, untrusted, future-dated or expired approval", "fallback": "Gateway refuses; without approval_id the request waits in AWAITING_APPROVAL"},
+    {"scenario": "reply lost after the refund was committed", "fallback": "UNKNOWN, no resend; reconcile reads the ledger and confirms SUCCEEDED"},
+    {"scenario": "crash while the request is EXECUTING", "fallback": "treated as UNKNOWN; reconcile, otherwise manual clarification; never dispatched again"},
+    {"scenario": "Policy (order catalog) unavailable", "fallback": "fail closed: no decision means no refund; no earlier decision is reused"},
+    {"scenario": "Store unavailable or failing inside the transaction", "fallback": "roll back refund and audit together; error raised, request read as UNKNOWN"},
+    {"scenario": "approver overload during a spike of high-value requests", "fallback": "requests queue in AWAITING_APPROVAL; add approver capacity (ADR-001), never skip approval"}
   ],
   "why_time_does_not_justify_bypassing_R3": "R6 is a quality target, R3 is a safety constraint. Missing R6 makes the service slower; violating R3 lets money move without a valid, bound decision of an accountable person, which cannot be undone by being fast. The answer to a latency problem is capacity (more approvers) or a narrower automatic path for eligible low-risk refunds, never a skipped approval."
 }

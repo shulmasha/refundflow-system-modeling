@@ -2,7 +2,7 @@
 
 | File | Stage | What it shows |
 |---|---|---|
-| `system-definition.json` | 02 | business outcome, boundary, actors, requirements R1–R7, measurable targets, assumptions, failure scenarios |
+| `system-definition.json` | 02 | business outcome, boundary, actors, requirements R1–R7, measurable targets, constraints, dependencies, assumptions, fallback scenarios, what is outside the boundary |
 | `context.mmd` | 03 | system context: messages, request/response halves, approval, Gateway recheck, ledger read |
 | `components.mmd` | 03 | each component: input, output, information held, failure mode, may it change money |
 | `responsibility.json` | 03 | decision_owner, state_owner, enforcement_point for each critical responsibility |

@@ -201,8 +201,9 @@ changing TTL 180 → 60 s: [`reports/monitoring-and-change-impact.md`](reports/m
 
 ## 7. Traps found in the starter code
 
-The starter was announced to contain deliberate traps. Besides the six TODOs,
-reading the given code against the model found three, each confirmed by a run
+The lecture warned that the starter contains deliberate "goats" without naming
+them. Besides the six TODOs, reading the given code against the model found three
+weaknesses, each confirmed by a run
 and now covered by `test_traps_in_starter_are_closed`:
 
 | Where | Trap | Why it matters | Fix |
